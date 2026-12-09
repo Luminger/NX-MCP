@@ -27,6 +27,22 @@ class UnmountSaveTool : public Tool {
   ToolResult Execute(const nlohmann::json& arguments) override;
 };
 
+class ListMountsTool : public Tool {
+ public:
+  std::string Name() const override;
+  std::string Description() const override;
+  nlohmann::json InputSchema() const override;
+  ToolResult Execute(const nlohmann::json& arguments) override;
+};
+
+class UnmountAllTool : public Tool {
+ public:
+  std::string Name() const override;
+  std::string Description() const override;
+  nlohmann::json InputSchema() const override;
+  ToolResult Execute(const nlohmann::json& arguments) override;
+};
+
 class ListSaveDataTool : public Tool {
  public:
   std::string Name() const override;

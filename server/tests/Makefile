@@ -14,7 +14,7 @@ BIN := bin
 
 .PHONY: all clean run
 
-all: $(BIN)/run_tool_registry_tests $(BIN)/run_file_transfer_tests $(BIN)/run_ping_tests $(BIN)/run_mcp_controller_tests $(BIN)/run_mcp_service_tests $(BIN)/run_resource_registry_tests $(BIN)/run_fs_service_tests
+all: $(BIN)/run_tool_registry_tests $(BIN)/run_file_transfer_tests $(BIN)/run_ping_tests $(BIN)/run_mcp_controller_tests $(BIN)/run_mcp_service_tests $(BIN)/run_resource_registry_tests $(BIN)/run_fs_service_tests $(BIN)/run_mount_registry_tests
 
 # ── tool registry ────────────────────────────────────────────────────────────
 
@@ -117,6 +117,20 @@ build/fs_service.o: ../services/fs_service.cpp
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
+# ── mount registry ───────────────────────────────────────────────────────────
+
+$(BIN)/run_mount_registry_tests: build/test_mount_registry.o build/mount_registry.o
+	@mkdir -p $(BIN)
+	$(CXX) $(CXXFLAGS) -o $@ $^
+
+build/test_mount_registry.o: services/test_mount_registry.cpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+build/mount_registry.o: ../services/mount_registry.cpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
 # ── resource registry ────────────────────────────────────────────────────────
 
 $(BIN)/run_resource_registry_tests: build/test_resource_registry.o build/resource_registry.o
@@ -144,3 +158,4 @@ run: all
 	$(BIN)/run_mcp_service_tests
 	$(BIN)/run_resource_registry_tests
 	$(BIN)/run_fs_service_tests
+	$(BIN)/run_mount_registry_tests

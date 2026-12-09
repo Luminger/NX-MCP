@@ -98,6 +98,10 @@ For `fs_write_file`, `fs_mkdir`, `fs_rename`, and `fs_zip`, set the optional boo
 | `list_save_data` | Save data containers, filterable by type (`account`, `device`, `bcat`) and/or title ID |
 | `mount_save` | Mount a save container so it's accessible via the `fs_*` tools |
 | `unmount_save` | Unmount a previously mounted save container |
+| `list_mounts` | List the save mounts this server holds, with the name to use as a path prefix |
+| `unmount_all` | Commit and release every held mount |
+
+FS allows only **one mount per save data container**, and the server keeps that device open until it is unmounted. `mount_save` is therefore idempotent: mounting a save that is already mounted under a different name reports the live name instead of failing with a raw `fs 2-3`, and `list_mounts` / `unmount_all` recover a mount left behind by a client that died between mount and unmount. A mount whose session was leaked without a name cannot be released this way and needs the module restarted; FS reports the same `2-3` for both cases, which is why the tools name the condition explicitly.
 
 ### IPC
 | Tool | Description |
