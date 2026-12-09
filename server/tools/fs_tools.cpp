@@ -3,7 +3,9 @@
 #include "tool_util.hpp"
 #include "../services/fs_service.hpp"
 #include <switch.h>
+#include <cerrno>
 #include <cstdio>
+#include <cstring>
 #include <sys/stat.h>
 #include <string>
 #include <vector>
@@ -164,14 +166,18 @@ ToolResult FsWriteFileTool::Execute(const nlohmann::json& arguments) {
 std::string FsDeleteTool::Name() const { return "fs_delete"; }
 
 std::string FsDeleteTool::Description() const {
-  return "Deletes a file or empty directory from the SD card.";
+  return "Deletes a file or directory on any mounted device: the SD card (\"sdmc:/...\") "
+         "or a save mounted with mount_save (\"save:/...\"). Directories are deleted with "
+         "their contents unless recursive is false. Changes to a mounted save are journalled: "
+         "call save_commit (or unmount_save) afterwards, or they are discarded.";
 }
 
 nlohmann::json FsDeleteTool::InputSchema() const {
   return {
     {"type", "object"},
     {"properties", {
-      {"path", {{"type","string"},{"description","Path to the file or directory to delete"}}}
+      {"path", {{"type","string"},{"description","Path to the file or directory to delete, e.g. \"sdmc:/test.txt\" or \"save:/games/level.dat\""}}},
+      {"recursive", {{"type","boolean"},{"description","Delete a directory with its contents (default: true). False deletes only an empty directory."}}}
     }},
     {"required", {"path"}}
   };
@@ -180,39 +186,16 @@ nlohmann::json FsDeleteTool::InputSchema() const {
 ToolResult FsDeleteTool::Execute(const nlohmann::json& arguments) {
   if (!arguments.contains("path") || !arguments["path"].is_string())
     return {"path required (string)", true};
+  if (arguments.contains("recursive") && !arguments["recursive"].is_boolean())
+    return {"recursive must be a boolean", true};
 
   const std::string path = arguments["path"].get<std::string>();
+  const bool was_dir = services::FsService::Instance().IsDirectory(path);
 
-  // fsFsDelete* expects a path rooted at the filesystem (no "sdmc:" prefix)
-  const char* nx_path = path.c_str();
-  if (path.rfind("sdmc:", 0) == 0)
-    nx_path += 5;
+  if (!services::FsService::Instance().Delete(path, arguments.value("recursive", true)))
+    return {"failed to delete: " + path + " (" + std::strerror(errno) + ")", true};
 
-  Result rc = fsInitialize();
-  if (R_FAILED(rc)) return {"fsInitialize failed: " + FmtRc(rc), true};
-
-  FsFileSystem sd_fs;
-  rc = fsOpenSdCardFileSystem(&sd_fs);
-  if (R_FAILED(rc)) {
-    fsExit();
-    return {"fsOpenSdCardFileSystem failed: " + FmtRc(rc), true};
-  }
-
-  rc = fsFsDeleteFile(&sd_fs, nx_path);
-  if (R_SUCCEEDED(rc)) {
-    fsFsClose(&sd_fs);
-    fsExit();
-    return {"Deleted (file): " + path, false};
-  }
-
-  rc = fsFsDeleteDirectoryRecursively(&sd_fs, nx_path);
-  fsFsClose(&sd_fs);
-  fsExit();
-
-  if (R_SUCCEEDED(rc))
-    return {"Deleted (directory): " + path, false};
-
-  return {"failed to delete: " + path, true};
+  return {std::string(was_dir ? "Deleted (directory): " : "Deleted (file): ") + path, false};
 }
 
 // ---- FsMkdirTool -----------------------------------------------------------

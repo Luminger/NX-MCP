@@ -52,7 +52,7 @@ For other tools, ask the AI how to adapt the above for itself.
 | `fs_list_dir` | List directory contents on the SD card |
 | `fs_read_file` | Read text file content (up to 64 KB per call) |
 | `fs_write_file` | Write UTF-8 text to a file, overwriting existing content; optionally create missing parent directories |
-| `fs_delete` | Delete a file or empty directory |
+| `fs_delete` | Delete a file or directory; a directory goes with its contents unless `recursive` is `false` |
 | `fs_mkdir` | Create a directory, optionally creating missing parent directories |
 | `fs_rename` | Rename or move a file or directory using `source` and `dest` paths; set `create_parents` to `true` to create missing destination parent directories. An existing destination may be replaced |
 | `fs_crc32` | Compute the CRC32 checksum of a file using hardware acceleration |
@@ -60,6 +60,8 @@ For other tools, ask the AI how to adapt the above for itself.
 | `fs_unzip` | Extract a zip archive to a directory, preserving structure |
 
 For `fs_write_file`, `fs_mkdir`, `fs_rename`, and `fs_zip`, set the optional boolean `create_parents` to `true` to create missing parent directories. It defaults to `false`.
+
+These tools take a path on any mounted device, not just the SD card: `sdmc:/...` for the SD card, or the mount name given to `mount_save` for save data (`save:/...`). Writes and deletes on a mounted save are journalled — call `save_commit` (or `unmount_save`) afterwards, or the console discards them.
 
 ### Processes
 | Tool | Description |

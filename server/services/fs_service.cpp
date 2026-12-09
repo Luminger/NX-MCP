@@ -1,8 +1,10 @@
 #include "fs_service.hpp"
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 namespace services {
 
@@ -133,6 +135,27 @@ bool FsService::EnsureParentDirectory(const std::string& path) {
 bool FsService::CreateDirectory(const std::string& path, bool create_parents) {
   if (create_parents && !EnsureParentDirectory(path)) return false;
   return mkdir(path.c_str(), 0777) == 0;
+}
+
+bool FsService::Delete(const std::string& path, bool recursive) {
+  if (!IsDirectory(path))
+    return std::remove(path.c_str()) == 0;
+
+  std::string dir = path;
+  while (dir.size() > 1 && dir.back() == '/') dir.pop_back();
+
+  std::vector<DirEntry> entries;
+  if (!ListDir(dir, &entries)) return false;
+
+  if (!recursive && !entries.empty()) {
+    // fsdev reports a non-empty rmdir as EIO, which tells a caller nothing.
+    errno = ENOTEMPTY;
+    return false;
+  }
+  for (const DirEntry& entry : entries)
+    if (!Delete(dir + "/" + entry.name, true)) return false;
+
+  return rmdir(dir.c_str()) == 0;
 }
 
 bool FsService::IsDirectory(const std::string& path) const {

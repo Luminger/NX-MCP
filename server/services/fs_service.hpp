@@ -45,6 +45,12 @@ class FsService {
   bool Rename(const std::string& source, const std::string& dest,
               bool create_parents = false);
   bool CreateDirectory(const std::string& path, bool create_parents = false);
+
+  // Deletes a file, or a directory when `recursive` (its contents first).
+  // A non-recursive call on a non-empty directory fails with ENOTEMPTY and
+  // changes nothing (fsdev itself reports that case as EIO).
+  // Returns false if `path` does not exist or cannot be removed.
+  bool Delete(const std::string& path, bool recursive = true);
   bool EnsureParentDirectory(const std::string& path);
   void MkdirP(const std::string& path);
   bool IsDirectory(const std::string& path) const;

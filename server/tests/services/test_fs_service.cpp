@@ -2,6 +2,7 @@
 #include <catch2/catch.hpp>
 #include "../../services/fs_service.hpp"
 
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -332,4 +333,50 @@ TEST_CASE("FsService::MkdirP is idempotent on existing path") {
   fs().MkdirP(target);
   fs().MkdirP(target);  // second call must not fail or corrupt
   REQUIRE(fs().IsDirectory(target));
+}
+
+TEST_CASE("FsService::Delete removes files and whole directory trees") {
+  ResetDir();
+  PutFile(kFile, "content");
+  REQUIRE(fs().Delete(kFile));
+  REQUIRE(fs().FileSize(kFile) == -1);
+
+  // A populated tree, deleted with its contents.
+  const std::string tree = kDir + "/tree";
+  REQUIRE(mkdir(tree.c_str(), 0777) == 0);
+  REQUIRE(mkdir((tree + "/nested").c_str(), 0777) == 0);
+  PutFile(tree + "/a.txt", "a");
+  PutFile(tree + "/nested/b.txt", "b");
+  REQUIRE(fs().Delete(tree));
+  REQUIRE_FALSE(fs().IsDirectory(tree));
+
+  // A trailing slash names the same directory.
+  const std::string slashed = kDir + "/slashed";
+  REQUIRE(mkdir(slashed.c_str(), 0777) == 0);
+  PutFile(slashed + "/c.txt", "c");
+  REQUIRE(fs().Delete(slashed + "/"));
+  REQUIRE_FALSE(fs().IsDirectory(slashed));
+}
+
+TEST_CASE("FsService::Delete without recursion keeps a populated directory") {
+  ResetDir();
+  const std::string dir = kDir + "/keep";
+  REQUIRE(mkdir(dir.c_str(), 0777) == 0);
+  PutFile(dir + "/a.txt", "a");
+
+  errno = 0;
+  REQUIRE_FALSE(fs().Delete(dir, false));
+  REQUIRE(errno == ENOTEMPTY);
+  REQUIRE(fs().IsDirectory(dir));
+  REQUIRE(ReadAll(dir + "/a.txt") == "a");
+
+  REQUIRE(fs().Delete(dir + "/a.txt", false));
+  REQUIRE(fs().Delete(dir, false));
+  REQUIRE_FALSE(fs().IsDirectory(dir));
+}
+
+TEST_CASE("FsService::Delete reports a missing path instead of succeeding") {
+  ResetDir();
+  REQUIRE_FALSE(fs().Delete(kDir + "/absent.txt"));
+  REQUIRE_FALSE(fs().Delete(kDir + "/absent_dir", true));
 }
